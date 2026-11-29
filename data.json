@@ -284,6 +284,15 @@
       "time": "15:00",
       "type": "train",
       "memo": ""
+    },
+    {
+      "id": "mx1swxyajbhw0",
+      "title": "야구부 휴무",
+      "date": "2027-01-01",
+      "allDay": true,
+      "time": "",
+      "type": "off",
+      "memo": ""
     }
   ],
   "games": [
