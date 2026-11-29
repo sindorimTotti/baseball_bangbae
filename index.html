@@ -70,7 +70,10 @@ button.cell:hover{background:#f0f5ff}
 .cell.today .num{background:var(--red);color:#fff}
 .chip{display:block;font-size:12px;line-height:1.35;padding:2px 6px;border-radius:5px;border-left:3px solid var(--c);background:color-mix(in srgb,var(--c) 13%,#fff);color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .more{font-size:11px;color:var(--muted);padding-left:4px}
-.t-train{--c:var(--blue)} .t-game{--c:var(--green)} .t-cup{--c:var(--red)} .t-etc{--c:var(--violet)}
+.t-train{--c:var(--blue)} .t-game{--c:var(--green)} .t-cup{--c:var(--red)} .t-etc{--c:var(--violet)} .t-off{--c:#7f8a9e}
+.chk{display:flex;align-items:center;gap:8px;margin:8px 0 0;font-size:14px;font-weight:500;color:var(--ink);cursor:pointer}
+.chk input{width:18px;height:18px;padding:0;accent-color:var(--navy)}
+input:disabled{background:#f1f4f8;color:#9aa5b8}
 
 .legend{display:flex;gap:16px;flex-wrap:wrap;margin:14px 2px 0;font-size:13px;color:var(--muted)}
 .legend i{display:inline-block;width:10px;height:10px;border-radius:3px;background:var(--c);margin-right:6px}
@@ -185,6 +188,7 @@ footer p{margin:0}
       <span class="t-train"><i></i>훈련</span>
       <span class="t-game"><i></i>연습경기</span>
       <span class="t-cup"><i></i>대회</span>
+      <span class="t-off"><i></i>휴무</span>
       <span class="t-etc"><i></i>기타</span>
     </div>
   </section>
@@ -223,13 +227,15 @@ footer p{margin:0}
       <div class="field"><label for="evTitle">제목</label><input id="evTitle" required maxlength="40" placeholder="예) 토요 정기훈련"></div>
       <div class="row">
         <div class="field"><label for="evDate">날짜</label><input id="evDate" type="date" required></div>
-        <div class="field"><label for="evTime">시간 (선택)</label><input id="evTime" type="time"></div>
+        <div class="field"><label for="evTime">시간</label><input id="evTime" type="time">
+          <label class="chk"><input type="checkbox" id="evAll"> 종일</label></div>
       </div>
       <div class="field"><label for="evType">종류</label>
         <select id="evType">
           <option value="train">훈련</option>
           <option value="game">연습경기</option>
           <option value="cup">대회</option>
+          <option value="off">휴무</option>
           <option value="etc">기타</option>
         </select>
       </div>
@@ -300,8 +306,10 @@ const pad = n => String(n).padStart(2,'0');
 const key = (y,m,d) => `${y}-${pad(m+1)}-${pad(d)}`;
 const uid = () => Date.now().toString(36)+Math.random().toString(36).slice(2,7);
 const DOW = ['일','월','화','수','목','금','토'];
-const TYPE_LABEL = {train:'훈련', game:'연습경기', cup:'대회', etc:'기타'};
-const TYPE_CLASS = {train:'t-train', game:'t-game', cup:'t-cup', etc:'t-etc'};
+const TYPE_LABEL = {train:'훈련', game:'연습경기', cup:'대회', off:'휴무', etc:'기타'};
+const TYPE_CLASS = {train:'t-train', game:'t-game', cup:'t-cup', off:'t-off', etc:'t-etc'};
+const timeLabel = e => e.allDay ? '종일' : (e.time || '');
+const timeKey = e => e.allDay ? '00' : (e.time || '99');
 const inRange = (y,m) => (y*12+m) >= (RANGE_START.y*12+RANGE_START.m) && (y*12+m) <= (RANGE_END.y*12+RANGE_END.m);
 const minDate = key(RANGE_START.y, RANGE_START.m, 1);
 const maxDate = key(RANGE_END.y, RANGE_END.m, 31);
@@ -336,14 +344,14 @@ $('#teamName').textContent = TEAM_NAME;
 document.title = TEAM_NAME;
 function renderNext(){
   const box = $('#nextBox'), t = todayKey();
-  const list = events.filter(e => e.date >= t).sort((a,b)=> (a.date+(a.time||'99')).localeCompare(b.date+(b.time||'99')));
+  const list = events.filter(e => e.date >= t).sort((a,b)=> (a.date+timeKey(a)).localeCompare(b.date+timeKey(b)));
   if(!list.length){ box.hidden = true; return; }
   const e = list[0];
   box.hidden = false;
   box.replaceChildren(
     el('span',{class:'dot'}),
     el('span',{text:'다음 일정'}),
-    el('b',{text:`${fmtShort(e.date)}${e.time?' '+e.time:''}`}),
+    el('b',{text:`${fmtShort(e.date)}${timeLabel(e)?' '+timeLabel(e):''}`}),
     el('span',{text:e.title})
   );
 }
@@ -388,10 +396,10 @@ function renderCal(){
   for(let d=1; d<=days; d++){
     const k = key(cur.y,cur.m,d);
     const dow = (first+d-1)%7;
-    const list = events.filter(e=>e.date===k).sort((a,b)=>(a.time||'99').localeCompare(b.time||'99'));
+    const list = events.filter(e=>e.date===k).sort((a,b)=>timeKey(a).localeCompare(timeKey(b)));
     const cls = ['cell', dow===0?'sun':'', dow===6?'sat':'', k===t?'today':''].filter(Boolean).join(' ');
     const cell = el('button',{class:cls, type:'button', 'aria-label':`${fmtLong(k)} 일정 ${list.length}개`, onclick:()=>openDay(k)}, el('span',{class:'num',text:d}));
-    list.slice(0,3).forEach(e => cell.append(el('span',{class:`chip ${TYPE_CLASS[e.type]}`, text:`${e.time?e.time+' ':''}${e.title}`})));
+    list.slice(0,3).forEach(e => cell.append(el('span',{class:`chip ${TYPE_CLASS[e.type]}`, text:`${timeLabel(e)?timeLabel(e)+' ':''}${e.title}`})));
     if(list.length>3) cell.append(el('span',{class:'more',text:`+${list.length-3}개 더`}));
     g.append(cell);
   }
@@ -408,8 +416,15 @@ let dayKey = null;
 $('#evDate').min = minDate; $('#evDate').max = maxDate;
 $('#gDate').max = '2099-12-31';
 
+function syncAll(){
+  const all = $('#evAll').checked;
+  if(all) $('#evTime').value = '';
+  $('#evTime').disabled = all;
+}
+$('#evAll').addEventListener('change', syncAll);
 function resetEvForm(date){
   $('#evForm').reset();
+  syncAll();
   $('#evId').value = '';
   $('#evDate').value = date;
   $('#evFormTitle').textContent = '새 일정 등록';
@@ -418,12 +433,12 @@ function resetEvForm(date){
 }
 function renderDayList(){
   const box = $('#dayListBox'); box.replaceChildren();
-  const list = events.filter(e=>e.date===dayKey).sort((a,b)=>(a.time||'99').localeCompare(b.time||'99'));
+  const list = events.filter(e=>e.date===dayKey).sort((a,b)=>timeKey(a).localeCompare(timeKey(b)));
   if(!list.length){ box.append(el('p',{class:'day-none',text:'이 날은 아직 일정이 없어요.'})); return; }
   const ul = el('ul',{class:'day-list'});
   list.forEach(e => ul.append(el('li',{class:TYPE_CLASS[e.type]},
     el('button',{type:'button', onclick:()=>editEvent(e.id)},
-      el('b',{text:e.title}), el('small',{text:`${TYPE_LABEL[e.type]}${e.time?' · '+e.time:''}`})))));
+      el('b',{text:e.title}), el('small',{text:`${TYPE_LABEL[e.type]}${timeLabel(e)?' · '+timeLabel(e):''}`})))));
   box.append(el('p',{class:'f-title',text:'등록된 일정 (눌러서 수정·삭제)'}), ul);
 }
 function openDay(k){
@@ -435,7 +450,8 @@ function openDay(k){
 function editEvent(id){
   const e = events.find(x=>x.id===id); if(!e) return;
   $('#evId').value = e.id; $('#evTitle').value = e.title; $('#evDate').value = e.date;
-  $('#evTime').value = e.time||''; $('#evType').value = e.type; $('#evMemo').value = e.memo||'';
+  $('#evAll').checked = !!e.allDay; $('#evTime').value = e.time||''; syncAll();
+  $('#evType').value = e.type; $('#evMemo').value = e.memo||'';
   $('#evFormTitle').textContent = '일정 수정';
   $('#evSave').textContent = '수정 저장';
   $('#evDel').hidden = false; $('#evNew').hidden = false;
@@ -449,7 +465,8 @@ $('#evForm').addEventListener('submit', ev=>{
     id: id || uid(),
     title: $('#evTitle').value.trim(),
     date: $('#evDate').value,
-    time: $('#evTime').value,
+    allDay: $('#evAll').checked,
+    time: $('#evAll').checked ? '' : $('#evTime').value,
     type: $('#evType').value,
     memo: $('#evMemo').value.trim()
   };
@@ -482,7 +499,7 @@ function renderGames(){
     wrap.append(el('div',{class:'empty'}, el('b',{text:'아직 등록된 연습경기가 없어요'}), '오른쪽 위의 “연습경기 등록”으로 유튜브 링크를 추가해 보세요.'));
     return;
   }
-  [...games].sort((a,b)=>b.date.localeCompare(a.date)).forEach(g=>{
+  [...games].sort((a,b)=>b.date.localeCompare(a.date) || b.id.localeCompare(a.id)).forEach(g=>{
     const id = ytId(g.url);
     const thumb = el('button',{class:'thumb', type:'button', 'aria-label':`${g.title} 영상 재생`, onclick:()=>playGame(g.id)});
     if(id){
