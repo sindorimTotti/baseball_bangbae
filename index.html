@@ -64,7 +64,8 @@ main{max-width:1080px;margin:0 auto;padding:24px 20px 60px}
 .cell{min-height:108px;padding:6px;border:0;border-right:1px solid var(--line);border-bottom:1px solid var(--line);background:var(--card);text-align:left;display:flex;flex-direction:column;gap:3px;min-width:0;color:inherit}
 .cell:nth-child(7n){border-right:0}
 .cell.blank{background:#fafbfd;cursor:default}
-button.cell:hover{background:#f0f5ff}
+.cell[role="button"]{cursor:pointer}
+.cell[role="button"]:hover{background:#f0f5ff}
 .num{font-size:14px;font-weight:700;width:26px;height:26px;display:grid;place-items:center;border-radius:50%}
 .cell.sun .num{color:var(--red)} .cell.sat .num{color:var(--blue)}
 .cell.today .num{background:var(--red);color:#fff}
@@ -116,8 +117,25 @@ dialog[open]{animation:pop .16s ease-out}
 .x{background:none;border:0;font-size:22px;color:var(--muted);width:36px;height:36px;border-radius:50%}
 .x:hover{background:#eef2f8}
 .day-list{list-style:none;margin:0 0 14px;padding:0;display:flex;flex-direction:column;gap:6px}
-.day-list li button{width:100%;text-align:left;border:1px solid var(--line);border-left:4px solid var(--c);background:#fff;border-radius:9px;padding:8px 12px;font-size:14px}
-.day-list li button:hover{background:#f0f5ff}
+.day-list li{display:flex;gap:6px;align-items:stretch}
+.day-list li .main{flex:1;min-width:0;text-align:left;border:1px solid var(--line);border-left:4px solid var(--c);background:#fff;border-radius:9px;padding:8px 12px;font-size:14px;color:inherit}
+.day-list li .main:hover{background:#f0f5ff}
+.day-list .ro{flex:1;min-width:0}
+.replay{flex:none;display:inline-grid;place-items:center;width:17px;height:17px;padding:0;margin-right:4px;vertical-align:-4px;border:0;border-radius:50%;background:var(--c);color:#fff}
+.replay svg{width:12px;height:12px}
+.replay:hover{filter:brightness(1.2)}
+.replay-lg{flex:none;width:46px;border:1px solid var(--line);background:#fff;border-radius:9px;color:var(--c);display:grid;place-items:center}
+.replay-lg svg{width:22px;height:22px}
+.replay-lg:hover{background:#f0f5ff}
+.rp-list{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:10px}
+.rp-item{width:100%;display:flex;gap:12px;align-items:center;text-align:left;border:1px solid var(--line);background:#fff;border-radius:12px;padding:8px;color:inherit}
+.rp-item:hover{background:#f0f5ff}
+.rp-thumb{position:relative;flex:none;width:120px;aspect-ratio:16/9;border-radius:8px;overflow:hidden;background:var(--navy)}
+.rp-thumb img{width:100%;height:100%;object-fit:cover;display:block}
+.rp-play{position:absolute;inset:0;display:grid;place-items:center}
+.rp-play svg{width:34px;height:34px}
+.rp-text{display:flex;flex-direction:column;min-width:0}
+.rp-text small{color:var(--muted)}
 .day-list small{color:var(--muted);margin-left:6px}
 .day-none{color:var(--muted);font-size:14px;margin:0 0 14px}
 .day-list .ro{border:1px solid var(--line);border-left:4px solid var(--c);border-radius:9px;padding:8px 12px;font-size:14px;background:#fff}
@@ -287,6 +305,12 @@ footer p{margin:0}
   </div>
 </dialog>
 
+<!-- 경기 영상 목록 대화상자 -->
+<dialog id="replayDlg" aria-labelledby="replayTitle">
+  <div class="d-head"><h3 id="replayTitle"></h3><button class="x" data-close aria-label="닫기">✕</button></div>
+  <div class="d-body"><ul class="rp-list" id="replayList"></ul></div>
+</dialog>
+
 <!-- 영상 재생 대화상자 -->
 <dialog id="playDlg" class="wide" aria-labelledby="playTitle">
   <div class="d-head"><h3 id="playTitle"></h3><button class="x" data-close aria-label="닫기">✕</button></div>
@@ -384,6 +408,7 @@ async function loadRemote(retry=true){
       applyData(await r2.json()); setStatus('ok');
     }catch(_){ setStatus('error','일정을 불러오지 못했어요. 잠시 후 새로고침해 주세요.'); }
   }
+  backfillGameEvents();
   renderAll();
 }
 async function putRemote(){
@@ -427,6 +452,14 @@ const TYPE_LABEL = {train:'훈련', game:'연습경기', cup:'대회', off:'휴�
 const TYPE_CLASS = {train:'t-train', game:'t-game', cup:'t-cup', off:'t-off', etc:'t-etc'};
 const timeLabel = e => e.allDay ? '종일' : (e.time || '');
 const timeKey = e => e.allDay ? '00' : (e.time || '99');
+const REPLAY_SVG = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5V1L7 6l5 5V7c3.31 0 6 2.69 6 6s-2.69 6-6 6-6-2.69-6-6H4c0 4.42 3.58 8 8 8s8-3.58 8-8-3.58-8-8-8z" fill="currentColor"/><path d="M10.5 10.5v5l4-2.5z" fill="currentColor"/></svg>';
+const replayOf = e => games.filter(g => g.id===e.gameId || (e.type==='game' && g.date===e.date));
+const hasReplay = e => (!!e.gameId || e.type==='game') && replayOf(e).length>0;
+function replayBtn(e, cls){
+  const b = el('button',{type:'button', class:cls, title:'경기 영상 보기', 'aria-label':`${e.title} 경기 영상 보기`, onclick:ev=>{ ev.stopPropagation(); openReplay(e); }});
+  b.innerHTML = REPLAY_SVG;
+  return b;
+}
 const inRange = (y,m) => (y*12+m) >= (RANGE_START.y*12+RANGE_START.m) && (y*12+m) <= (RANGE_END.y*12+RANGE_END.m);
 const minDate = key(RANGE_START.y, RANGE_START.m, 1);
 const maxDate = key(RANGE_END.y, RANGE_END.m, 31);
@@ -515,8 +548,15 @@ function renderCal(){
     const dow = (first+d-1)%7;
     const list = events.filter(e=>e.date===k).sort((a,b)=>timeKey(a).localeCompare(timeKey(b)));
     const cls = ['cell', dow===0?'sun':'', dow===6?'sat':'', k===t?'today':''].filter(Boolean).join(' ');
-    const cell = el('button',{class:cls, type:'button', 'aria-label':`${fmtLong(k)} 일정 ${list.length}개`, onclick:()=>openDay(k)}, el('span',{class:'num',text:d}));
-    list.slice(0,3).forEach(e => cell.append(el('span',{class:`chip ${TYPE_CLASS[e.type]}`, text:`${timeLabel(e)?timeLabel(e)+' ':''}${e.title}`})));
+    const cell = el('div',{class:cls, role:'button', tabindex:'0', 'aria-label':`${fmtLong(k)} 일정 ${list.length}개`, onclick:()=>openDay(k),
+      onkeydown:ev=>{ if(ev.target===cell && (ev.key==='Enter' || ev.key===' ')){ ev.preventDefault(); openDay(k); } }},
+      el('span',{class:'num',text:d}));
+    list.slice(0,3).forEach(e => {
+      const chip = el('span',{class:`chip ${TYPE_CLASS[e.type]}`});
+      if(hasReplay(e)) chip.append(replayBtn(e,'replay'));
+      chip.append(`${timeLabel(e)?timeLabel(e)+' ':''}${e.title}`);
+      cell.append(chip);
+    });
     if(list.length>3) cell.append(el('span',{class:'more',text:`+${list.length-3}개 더`}));
     g.append(cell);
   }
@@ -558,7 +598,8 @@ function renderDayList(){
     const inner = [el('b',{text:e.title}), el('small',{text:`${TYPE_LABEL[e.type]}${timeLabel(e)?' · '+timeLabel(e):''}`})];
     if(e.memo) inner.push(el('span',{class:'memo',text:e.memo}));
     ul.append(el('li',{class:TYPE_CLASS[e.type]},
-      ed ? el('button',{type:'button', onclick:()=>editEvent(e.id)}, ...inner) : el('div',{class:'ro'}, ...inner)));
+      ed ? el('button',{type:'button', class:'main', onclick:()=>editEvent(e.id)}, ...inner) : el('div',{class:'ro'}, ...inner),
+      hasReplay(e) ? replayBtn(e,'replay-lg') : null));
   });
   if(ed) box.append(el('p',{class:'f-title',text:'등록된 일정 (눌러서 수정·삭제)'}));
   box.append(ul);
@@ -595,6 +636,8 @@ $('#evForm').addEventListener('submit', ev=>{
     memo: $('#evMemo').value.trim()
   };
   if(!data.title || !data.date) return;
+  const prevEv = id && events.find(e=>e.id===id);
+  if(prevEv && prevEv.gameId) data.gameId = prevEv.gameId;
   if(id) events = events.map(e=>e.id===id?data:e); else events.push(data);
   saveEvents();
   const moved = data.date !== dayKey;
@@ -651,6 +694,45 @@ function playGame(id){
 }
 playDlg.addEventListener('close', ()=>{ $('#player').src = 'about:blank'; });
 
+/* 연습경기 ↔ 일정 연동 */
+function syncGameEvent(g, create){
+  const ev = events.find(e=>e.gameId===g.id);
+  if(ev){ ev.title = g.title; ev.date = g.date; }
+  else if(create) events.push({id:uid(), title:g.title, date:g.date, time:'', allDay:false, type:'game', memo:'', gameId:g.id});
+}
+function backfillGameEvents(){   // 예전에 등록한 연습경기도 한 번 일정에 넣어줘요
+  if(!canEdit()) return;
+  let changed = false;
+  games.forEach(g=>{
+    if(g.linked) return;
+    g.linked = true; changed = true;
+    if(!events.some(e=>e.gameId===g.id)) events.push({id:uid(), title:g.title, date:g.date, time:'', allDay:false, type:'game', memo:'', gameId:g.id});
+  });
+  if(changed) persist();
+}
+
+/* 일정의 리플레이 아이콘 → 영상 목록 */
+const replayDlg = $('#replayDlg');
+function openReplay(e){
+  const list = replayOf(e).sort((a,b)=>b.date.localeCompare(a.date));
+  $('#replayTitle').textContent = e.title;
+  const box = $('#replayList'); box.replaceChildren();
+  if(!list.length) box.append(el('li',{class:'day-none',text:'연결된 영상이 없어요.'}));
+  list.forEach(g=>{
+    const vid = ytId(g.url);
+    const th = el('span',{class:'rp-thumb'});
+    if(vid){
+      const img = el('img',{src:`https://i.ytimg.com/vi/${vid}/mqdefault.jpg`, alt:'', loading:'lazy'});
+      img.addEventListener('error', ()=>img.remove());
+      th.append(img);
+    }
+    const ov = el('span',{class:'rp-play'}); ov.innerHTML = PLAY_SVG; th.append(ov);
+    box.append(el('li',{}, el('button',{type:'button', class:'rp-item', onclick:()=>playGame(g.id)}, th,
+      el('span',{class:'rp-text'}, el('b',{text:g.title}), el('small',{text:fmtLong(g.date)}), g.memo ? el('span',{class:'memo',text:g.memo}) : null))));
+  });
+  replayDlg.showModal();
+}
+
 function openGameForm(id){
   $('#gameForm').reset(); $('#gErr').textContent = '';
   const g = id && games.find(x=>x.id===id);
@@ -668,14 +750,17 @@ $('#gameForm').addEventListener('submit', ev=>{
   const url = $('#gUrl').value.trim();
   if(!ytId(url)){ $('#gErr').textContent = '유튜브 영상 링크가 맞는지 확인해 주세요. (예: youtu.be/영상코드)'; $('#gUrl').focus(); return; }
   const id = $('#gId').value;
-  const data = { id:id||uid(), title:$('#gTitle').value.trim(), date:$('#gDate').value, url, memo:$('#gMemo').value.trim() };
+  const data = { id:id||uid(), title:$('#gTitle').value.trim(), date:$('#gDate').value, url, memo:$('#gMemo').value.trim(), linked:true };
   if(id) games = games.map(g=>g.id===id?data:g); else games.push(data);
-  saveGames(); gameDlg.close(); renderGames();
+  syncGameEvent(data, !id);
+  saveGames(); gameDlg.close(); renderGames(); renderCal(); renderNext();
 });
 $('#gDel').addEventListener('click', ()=>{
   const id = $('#gId').value; if(!id) return;
   if(!confirm('이 연습경기를 삭제할까요?')) return;
-  games = games.filter(g=>g.id!==id); saveGames(); gameDlg.close(); renderGames();
+  games = games.filter(g=>g.id!==id);
+  events = events.filter(e=>e.gameId!==id);
+  saveGames(); gameDlg.close(); renderGames(); renderCal(); renderNext();
 });
 
 /* ===== 관리자 로그인 ===== */
@@ -697,7 +782,7 @@ $('#authForm').addEventListener('submit', async ev=>{
     if(!r.ok) throw 0;
   }catch(_){ $('#authErr').textContent = '토큰이 올바르지 않거나 이 저장소에 접근할 수 없어요.'; return; }
   token = t; try{ localStorage.setItem('bb_token', t); }catch(e){}
-  authDlg.close(); applyMode(); renderGames(); migrateLocal();
+  authDlg.close(); applyMode(); backfillGameEvents(); renderAll(); migrateLocal();
 });
 function migrateLocal(){   // 예전에 이 컴퓨터 브라우저에 저장했던 내용을 저장소로 옮겨요
   let done = false; try{ done = !!localStorage.getItem('bb_migrated'); }catch(e){}
@@ -706,7 +791,7 @@ function migrateLocal(){   // 예전에 이 컴퓨터 브라우저에 저장했�
   if(!le.length && !lg.length) return;
   try{ localStorage.setItem('bb_migrated','1'); }catch(e){}
   if(confirm(`이 컴퓨터에 저장돼 있던 일정 ${le.length}개, 연습경기 ${lg.length}개를 GitHub 저장소로 옮길까요?`)){
-    events = le; games = lg; persist(); renderAll();
+    events = le; games = lg; backfillGameEvents(); persist(); renderAll();
   }
 }
 
@@ -731,7 +816,7 @@ $('#importFile').addEventListener('change', e=>{
       const d = JSON.parse(r.result);
       if(!Array.isArray(d.events) || !Array.isArray(d.games)) throw 0;
       if(!confirm('현재 내용을 백업 파일의 내용으로 바꿀까요?')) return;
-      events = d.events; games = d.games; saveEvents(); saveGames();
+      events = d.events; games = d.games; backfillGameEvents(); saveEvents(); saveGames();
       renderCal(); renderNext(); renderGames();
     }catch(_){ alert('올바른 백업 파일이 아니에요.'); }
   };
@@ -740,7 +825,7 @@ $('#importFile').addEventListener('change', e=>{
 
 /* ===== 시작 ===== */
 applyMode();
-if(MODE==='github') loadRemote(); else renderAll();
+if(MODE==='github') loadRemote(); else { backfillGameEvents(); renderAll(); }
 document.addEventListener('visibilitychange', ()=>{
   if(MODE==='github' && !document.hidden && !flushing && !document.querySelector('dialog[open]')) loadRemote();
 });
