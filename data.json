@@ -230,6 +230,15 @@
       "time": "",
       "type": "off",
       "memo": ""
+    },
+    {
+      "id": "mx1st8n64h92d",
+      "title": "야구부 휴무",
+      "date": "2026-12-26",
+      "allDay": true,
+      "time": "",
+      "type": "off",
+      "memo": ""
     }
   ],
   "games": [
