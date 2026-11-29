@@ -680,6 +680,15 @@
       "time": "12:00",
       "type": "train",
       "memo": ""
+    },
+    {
+      "id": "mx1tm2f1bqqkq",
+      "title": "2차 동계훈련(미정)",
+      "date": "2027-02-02",
+      "allDay": false,
+      "time": "",
+      "type": "train",
+      "memo": ""
     }
   ],
   "games": [
