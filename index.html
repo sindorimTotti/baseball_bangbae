@@ -124,6 +124,8 @@ dialog[open]{animation:pop .16s ease-out}
 .replay{flex:none;display:inline-grid;place-items:center;width:17px;height:17px;padding:0;margin-right:4px;vertical-align:-4px;border:0;border-radius:50%;background:var(--c);color:#fff}
 .replay svg{width:12px;height:12px}
 .replay:hover{filter:brightness(1.2)}
+.chip.has-video{cursor:pointer}
+.chip.has-video:hover{text-decoration:underline}
 .replay-lg{flex:none;width:46px;border:1px solid var(--line);background:#fff;border-radius:9px;color:var(--c);display:grid;place-items:center}
 .replay-lg svg{width:22px;height:22px}
 .replay-lg:hover{background:#f0f5ff}
@@ -455,8 +457,15 @@ const timeKey = e => e.allDay ? '00' : (e.time || '99');
 const REPLAY_SVG = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5V1L7 6l5 5V7c3.31 0 6 2.69 6 6s-2.69 6-6 6-6-2.69-6-6H4c0 4.42 3.58 8 8 8s8-3.58 8-8-3.58-8-8-8z" fill="currentColor"/><path d="M10.5 10.5v5l4-2.5z" fill="currentColor"/></svg>';
 const replayOf = e => games.filter(g => g.id===e.gameId || (e.type==='game' && g.date===e.date));
 const hasReplay = e => (!!e.gameId || e.type==='game') && replayOf(e).length>0;
+// 저장된 연습경기 중 아직 일정으로 옮겨지지 않은 것은 화면에서 일정처럼 보여줘요 (방문자 화면 포함)
+function allEvents(){
+  const linkedIds = new Set(events.map(e=>e.gameId).filter(Boolean));
+  const virt = games.filter(g=>!g.linked && !linkedIds.has(g.id))
+    .map(g=>({id:'v-'+g.id, title:g.title, date:g.date, time:'', allDay:false, type:'game', memo:'', gameId:g.id, virtual:true}));
+  return events.concat(virt);
+}
 function replayBtn(e, cls){
-  const b = el('button',{type:'button', class:cls, title:'경기 영상 보기', 'aria-label':`${e.title} 경기 영상 보기`, onclick:ev=>{ ev.stopPropagation(); openReplay(e); }});
+  const b = el('button',{type:'button', class:cls, title:'경기 영상 보기', 'aria-label':`${e.title} 경기 영상 보기`, onclick:ev=>{ ev.stopPropagation(); watchEvent(e); }});
   b.innerHTML = REPLAY_SVG;
   return b;
 }
@@ -494,7 +503,7 @@ $('#teamName').textContent = TEAM_NAME;
 document.title = TEAM_NAME;
 function renderNext(){
   const box = $('#nextBox'), t = todayKey();
-  const list = events.filter(e => e.date >= t).sort((a,b)=> (a.date+timeKey(a)).localeCompare(b.date+timeKey(b)));
+  const list = allEvents().filter(e => e.date >= t).sort((a,b)=> (a.date+timeKey(a)).localeCompare(b.date+timeKey(b)));
   if(!list.length){ box.hidden = true; return; }
   const e = list[0];
   box.hidden = false;
@@ -546,14 +555,18 @@ function renderCal(){
   for(let d=1; d<=days; d++){
     const k = key(cur.y,cur.m,d);
     const dow = (first+d-1)%7;
-    const list = events.filter(e=>e.date===k).sort((a,b)=>timeKey(a).localeCompare(timeKey(b)));
+    const list = allEvents().filter(e=>e.date===k).sort((a,b)=>timeKey(a).localeCompare(timeKey(b)));
     const cls = ['cell', dow===0?'sun':'', dow===6?'sat':'', k===t?'today':''].filter(Boolean).join(' ');
     const cell = el('div',{class:cls, role:'button', tabindex:'0', 'aria-label':`${fmtLong(k)} 일정 ${list.length}개`, onclick:()=>openDay(k),
       onkeydown:ev=>{ if(ev.target===cell && (ev.key==='Enter' || ev.key===' ')){ ev.preventDefault(); openDay(k); } }},
       el('span',{class:'num',text:d}));
     list.slice(0,3).forEach(e => {
-      const chip = el('span',{class:`chip ${TYPE_CLASS[e.type]}`});
-      if(hasReplay(e)) chip.append(replayBtn(e,'replay'));
+      const hv = hasReplay(e);
+      const chip = el('span',{class:`chip ${TYPE_CLASS[e.type]}${hv?' has-video':''}`});
+      if(hv){
+        chip.append(replayBtn(e,'replay'));
+        chip.addEventListener('click', ev=>{ ev.stopPropagation(); watchEvent(e); });
+      }
       chip.append(`${timeLabel(e)?timeLabel(e)+' ':''}${e.title}`);
       cell.append(chip);
     });
@@ -590,7 +603,7 @@ function resetEvForm(date){
 }
 function renderDayList(){
   const box = $('#dayListBox'); box.replaceChildren();
-  const list = events.filter(e=>e.date===dayKey).sort((a,b)=>timeKey(a).localeCompare(timeKey(b)));
+  const list = allEvents().filter(e=>e.date===dayKey).sort((a,b)=>timeKey(a).localeCompare(timeKey(b)));
   if(!list.length){ box.append(el('p',{class:'day-none',text:'이 날은 아직 일정이 없어요.'})); return; }
   const ul = el('ul',{class:'day-list'});
   const ed = canEdit();
@@ -598,7 +611,7 @@ function renderDayList(){
     const inner = [el('b',{text:e.title}), el('small',{text:`${TYPE_LABEL[e.type]}${timeLabel(e)?' · '+timeLabel(e):''}`})];
     if(e.memo) inner.push(el('span',{class:'memo',text:e.memo}));
     ul.append(el('li',{class:TYPE_CLASS[e.type]},
-      ed ? el('button',{type:'button', class:'main', onclick:()=>editEvent(e.id)}, ...inner) : el('div',{class:'ro'}, ...inner),
+      ed ? el('button',{type:'button', class:'main', onclick:()=>editEvent(e.id)}, ...inner) : el('div', hasReplay(e) ? {class:'ro', style:'cursor:pointer', onclick:()=>watchEvent(e)} : {class:'ro'}, ...inner),
       hasReplay(e) ? replayBtn(e,'replay-lg') : null));
   });
   if(ed) box.append(el('p',{class:'f-title',text:'등록된 일정 (눌러서 수정·삭제)'}));
@@ -709,6 +722,12 @@ function backfillGameEvents(){   // 예전에 등록한 연습경기도 한 번 
     if(!events.some(e=>e.gameId===g.id)) events.push({id:uid(), title:g.title, date:g.date, time:'', allDay:false, type:'game', memo:'', gameId:g.id});
   });
   if(changed) persist();
+}
+
+/* 일정 클릭 → 영상이 1개면 바로 재생, 여러 개면 목록에서 선택 */
+function watchEvent(e){
+  const list = replayOf(e);
+  if(list.length===1) playGame(list[0].id); else openReplay(e);
 }
 
 /* 일정의 리플레이 아이콘 → 영상 목록 */
