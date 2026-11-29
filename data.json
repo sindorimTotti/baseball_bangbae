@@ -122,6 +122,15 @@
       "time": "15:00",
       "type": "train",
       "memo": ""
+    },
+    {
+      "id": "mx1sogdkq60d0",
+      "title": "야구부 휴무",
+      "date": "2026-12-07",
+      "allDay": true,
+      "time": "",
+      "type": "off",
+      "memo": ""
     }
   ],
   "games": [
