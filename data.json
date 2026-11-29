@@ -158,6 +158,15 @@
       "time": "15:00",
       "type": "train",
       "memo": ""
+    },
+    {
+      "id": "mx1sq5ubuf85b",
+      "title": "훈련(15시~19시)",
+      "date": "2026-12-11",
+      "allDay": false,
+      "time": "15:00",
+      "type": "train",
+      "memo": ""
     }
   ],
   "games": [
