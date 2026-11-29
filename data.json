@@ -617,6 +617,15 @@
       "time": "12:00",
       "type": "train",
       "memo": ""
+    },
+    {
+      "id": "mx1t9huvs01ap",
+      "title": "동계훈련(12시~17시)",
+      "date": "2027-02-18",
+      "allDay": false,
+      "time": "12:00",
+      "type": "train",
+      "memo": ""
     }
   ],
   "games": [
