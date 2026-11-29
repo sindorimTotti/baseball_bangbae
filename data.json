@@ -17,6 +17,66 @@
       "time": "",
       "type": "off",
       "memo": ""
+    },
+    {
+      "id": "mx1sjxfuj2wys",
+      "title": "방배초 vs 현산초(고학년)",
+      "date": "2026-11-21",
+      "time": "",
+      "allDay": false,
+      "type": "game",
+      "memo": "",
+      "gameId": "mx1pm3brlzg4o"
+    },
+    {
+      "id": "mx1sjxfuhl9ur",
+      "title": "방배초 vs 현산초(저학년)",
+      "date": "2026-11-21",
+      "time": "",
+      "allDay": false,
+      "type": "game",
+      "memo": "",
+      "gameId": "mx1pn4ez87fqj"
+    },
+    {
+      "id": "mx1sjxfubhp24",
+      "title": "방배초 vs 남정초(고학년)",
+      "date": "2026-11-22",
+      "time": "",
+      "allDay": false,
+      "type": "game",
+      "memo": "",
+      "gameId": "mx1pwn9hp4f4o"
+    },
+    {
+      "id": "mx1sjxfuc4nsd",
+      "title": "방배초 vs 남정초(저학년)",
+      "date": "2026-11-22",
+      "time": "",
+      "allDay": false,
+      "type": "game",
+      "memo": "",
+      "gameId": "mx1pxo097aa8f"
+    },
+    {
+      "id": "mx1sjxfuvpfkz",
+      "title": "방배초 vs 학동초(고학년)",
+      "date": "2026-11-29",
+      "time": "",
+      "allDay": false,
+      "type": "game",
+      "memo": "",
+      "gameId": "mx1py7jwnes38"
+    },
+    {
+      "id": "mx1sjxfu3qqu2",
+      "title": "방배초 vs 학동초(저학년)",
+      "date": "2026-11-29",
+      "time": "",
+      "allDay": false,
+      "type": "game",
+      "memo": "",
+      "gameId": "mx1pyl65nrygu"
     }
   ],
   "games": [
@@ -25,42 +85,48 @@
       "title": "방배초 vs 현산초(고학년)",
       "date": "2026-11-21",
       "url": "https://youtube.com/live/esBgExNe-LM",
-      "memo": ""
+      "memo": "",
+      "linked": true
     },
     {
       "id": "mx1pn4ez87fqj",
       "title": "방배초 vs 현산초(저학년)",
       "date": "2026-11-21",
       "url": "https://youtube.com/live/QbQnpSfMk2U",
-      "memo": ""
+      "memo": "",
+      "linked": true
     },
     {
       "id": "mx1pwn9hp4f4o",
       "title": "방배초 vs 남정초(고학년)",
       "date": "2026-11-22",
       "url": "https://youtube.com/live/Oguxkz538mg",
-      "memo": ""
+      "memo": "",
+      "linked": true
     },
     {
       "id": "mx1pxo097aa8f",
       "title": "방배초 vs 남정초(저학년)",
       "date": "2026-11-22",
       "url": "https://youtube.com/live/90SkWjXF0EE",
-      "memo": ""
+      "memo": "",
+      "linked": true
     },
     {
       "id": "mx1py7jwnes38",
       "title": "방배초 vs 학동초(고학년)",
       "date": "2026-11-29",
       "url": "https://youtube.com/live/zN14UxnIpZ0",
-      "memo": ""
+      "memo": "",
+      "linked": true
     },
     {
       "id": "mx1pyl65nrygu",
       "title": "방배초 vs 학동초(저학년)",
       "date": "2026-11-29",
       "url": "https://youtube.com/live/fsY5aqHjmjc",
-      "memo": ""
+      "memo": "",
+      "linked": true
     }
   ]
 }
