@@ -77,6 +77,15 @@
       "type": "game",
       "memo": "",
       "gameId": "mx1pyl65nrygu"
+    },
+    {
+      "id": "mx1skm4wxotlg",
+      "title": "야구부 휴무",
+      "date": "2026-11-30",
+      "allDay": true,
+      "time": "",
+      "type": "off",
+      "memo": ""
     }
   ],
   "games": [
