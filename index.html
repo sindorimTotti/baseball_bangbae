@@ -120,6 +120,9 @@ dialog[open]{animation:pop .16s ease-out}
 .day-list li button:hover{background:#f0f5ff}
 .day-list small{color:var(--muted);margin-left:6px}
 .day-none{color:var(--muted);font-size:14px;margin:0 0 14px}
+.day-list .ro{border:1px solid var(--line);border-left:4px solid var(--c);border-radius:9px;padding:8px 12px;font-size:14px;background:#fff}
+.memo{display:block;color:var(--muted);font-size:13px;margin-top:2px;white-space:pre-wrap}
+.hint{font-size:13px;color:var(--muted);margin:0 0 12px}
 .sep{border:0;border-top:1px solid var(--line);margin:4px 0 14px}
 .f-title{font-size:14px;font-weight:700;margin:0 0 10px;color:var(--navy)}
 label{display:block;font-size:13px;font-weight:700;color:var(--muted);margin:0 0 4px}
@@ -207,10 +210,11 @@ footer p{margin:0}
 </main>
 
 <footer>
-  <p>입력한 내용은 이 기기의 브라우저에 저장됩니다.</p>
+  <p id="status"></p>
   <div>
     <button class="link-btn" id="exportBtn">백업 내려받기</button>
     <button class="link-btn" id="importBtn">백업 불러오기</button>
+    <button class="link-btn" id="authBtn">관리자 로그인</button>
     <input type="file" id="importFile" accept="application/json" hidden>
   </div>
 </footer>
@@ -270,6 +274,19 @@ footer p{margin:0}
   </div>
 </dialog>
 
+<!-- 관리자 로그인 대화상자 -->
+<dialog id="authDlg" aria-labelledby="authTitle">
+  <div class="d-head"><h3 id="authTitle">관리자 로그인</h3><button class="x" data-close aria-label="닫기">✕</button></div>
+  <div class="d-body">
+    <form id="authForm" autocomplete="off">
+      <div class="field"><label for="tokenIn">GitHub 접근 토큰</label><input id="tokenIn" type="password" required autocomplete="off" placeholder="github_pat_..."></div>
+      <p class="err" id="authErr"></p>
+      <p class="hint">토큰은 이 컴퓨터의 브라우저에만 저장돼요. 다른 사람과 공유하지 마세요.</p>
+      <div class="actions"><button type="submit" class="btn">로그인</button></div>
+    </form>
+  </div>
+</dialog>
+
 <!-- 영상 재생 대화상자 -->
 <dialog id="playDlg" class="wide" aria-labelledby="playTitle">
   <div class="d-head"><h3 id="playTitle"></h3><button class="x" data-close aria-label="닫기">✕</button></div>
@@ -290,15 +307,115 @@ const TEAM_NAME = '방배초등학교 야구부';   // ← 여기만 바꾸면 �
 const RANGE_START = {y:2026, m:10};         // 2026년 11월 (month는 0부터)
 const RANGE_END   = {y:2027, m:11};         // 2027년 12월
 
-/* ===== 저장소 ===== */
+/* ===== 저장소 (GitHub 저장소의 data.json 사용) ===== */
+const GITHUB_OWNER = '';   // 비워두면 주소(아이디.github.io/저장소이름)에서 자동 인식
+const GITHUB_REPO  = '';   // 커스텀 도메인을 쓸 때만 직접 입력
+const DATA_PATH = 'data.json';
+
+const GH = (() => {
+  if(GITHUB_OWNER && GITHUB_REPO) return {owner:GITHUB_OWNER, repo:GITHUB_REPO};
+  const h = location.hostname;
+  if(!h.endsWith('.github.io')) return null;
+  const p = location.pathname.split('/').filter(Boolean)[0];
+  return {owner:h.split('.')[0], repo:(p && p!=='index.html') ? p : h};
+})();
+const MODE = GH ? 'github' : 'local';   // github: 저장소에 저장 / local: 이 기기 브라우저에 저장(테스트용)
+
 const store = {
   get(k){ try{ return JSON.parse(localStorage.getItem(k)) || []; }catch(e){ return []; } },
   set(k,v){ try{ localStorage.setItem(k, JSON.stringify(v)); }catch(e){ alert('저장 공간을 사용할 수 없어요. 브라우저 설정을 확인해 주세요.'); } }
 };
-let events = store.get('bb_events');
-let games  = store.get('bb_games');
-const saveEvents = () => store.set('bb_events', events);
-const saveGames  = () => store.set('bb_games', games);
+let events = MODE==='local' ? store.get('bb_events') : [];
+let games  = MODE==='local' ? store.get('bb_games')  : [];
+let token = '';
+try{ token = localStorage.getItem('bb_token') || ''; }catch(e){}
+const canEdit = () => MODE==='local' || !!token;
+
+const API = GH ? `https://api.github.com/repos/${GH.owner}/${GH.repo}/contents/${DATA_PATH}` : '';
+const hdr = () => { const h = {'Accept':'application/vnd.github+json'}; if(token) h.Authorization = 'Bearer '+token; return h; };
+const b64enc = s => { let bin=''; new TextEncoder().encode(s).forEach(c => bin += String.fromCharCode(c)); return btoa(bin); };
+const b64dec = s => new TextDecoder().decode(Uint8Array.from(atob(s.replace(/\s/g,'')), c => c.charCodeAt(0)));
+let sha = null;
+
+let state = '', stateMsg = '';
+function setStatus(s, msg){ state = s; stateMsg = msg || ''; renderStatus(); }
+function renderStatus(){
+  const p = document.getElementById('status'); if(!p) return;
+  let t;
+  if(MODE==='local') t = '입력한 내용은 이 기기의 브라우저에만 저장됩니다.';
+  else t = canEdit() ? '관리자 모드 · 변경 내용이 GitHub 저장소에 자동 저장돼요.' : '일정은 관리자만 수정할 수 있어요.';
+  if(state==='saving') t += ' 저장 중…';
+  else if(state==='saved') t += ' 저장됨';
+  else if(state==='loading') t += ' 불러오는 중…';
+  else if(state==='error') t += ' ' + stateMsg;
+  p.textContent = t;
+}
+function applyMode(){
+  const ed = canEdit();
+  document.getElementById('addGame').hidden = !ed;
+  document.getElementById('importBtn').hidden = !ed;
+  const a = document.getElementById('authBtn');
+  a.hidden = MODE!=='github';
+  a.textContent = token ? '관리자 로그아웃' : '관리자 로그인';
+  renderStatus();
+}
+function renderAll(){ renderCal(); renderNext(); renderGames(); }
+
+function applyData(d){
+  events = Array.isArray(d.events) ? d.events : [];
+  games  = Array.isArray(d.games)  ? d.games  : [];
+}
+async function loadRemote(retry=true){
+  setStatus('loading');
+  try{
+    const r = await fetch(API+'?t='+Date.now(), {headers:hdr(), cache:'no-store'});
+    if(r.status===401 && token && retry){
+      token=''; try{ localStorage.removeItem('bb_token'); }catch(e){}
+      applyMode(); return loadRemote(false);
+    }
+    if(r.status===404){ sha = null; applyData({}); }
+    else if(r.ok){ const j = await r.json(); sha = j.sha; applyData(JSON.parse(b64dec(j.content))); }
+    else throw new Error('status '+r.status);
+    setStatus('ok');
+  }catch(e){
+    try{   // GitHub API 호출 한도 등으로 실패하면 사이트에 게시된 data.json을 대신 읽어요
+      const r2 = await fetch(DATA_PATH+'?t='+Date.now(), {cache:'no-store'});
+      if(!r2.ok) throw 0;
+      applyData(await r2.json()); setStatus('ok');
+    }catch(_){ setStatus('error','일정을 불러오지 못했어요. 잠시 후 새로고침해 주세요.'); }
+  }
+  renderAll();
+}
+async function putRemote(){
+  const body = {
+    message: '일정 업데이트 ' + new Date().toISOString().slice(0,16).replace('T',' '),
+    content: b64enc(JSON.stringify({events,games}, null, 2))
+  };
+  if(sha) body.sha = sha;
+  const r = await fetch(API, {method:'PUT', headers:{...hdr(), 'Content-Type':'application/json'}, body:JSON.stringify(body)});
+  if(r.ok){ const j = await r.json(); sha = j.content.sha; return; }
+  if(r.status===401) throw new Error('토큰이 올바르지 않거나 만료됐어요. 다시 로그인해 주세요.');
+  if(r.status===403 || r.status===404) throw new Error('저장 권한이 없어요. 토큰에 이 저장소의 Contents "Read and write" 권한이 있는지 확인해 주세요.');
+  if(r.status===409 || r.status===422) throw new Error('다른 곳에서 먼저 수정됐어요. 최신 내용을 불러왔으니 다시 시도해 주세요.');
+  throw new Error('저장에 실패했어요. (오류 '+r.status+')');
+}
+let dirty = false, flushing = false;
+async function flush(){
+  flushing = true;
+  while(dirty){
+    dirty = false;
+    setStatus('saving');
+    try{ await putRemote(); setStatus('saved'); }
+    catch(err){ dirty = false; setStatus('error', err.message); alert(err.message); await loadRemote(); break; }
+  }
+  flushing = false;
+}
+function persist(){
+  if(MODE==='local'){ store.set('bb_events', events); store.set('bb_games', games); return; }
+  dirty = true; if(!flushing) flush();
+}
+const saveEvents = persist;
+const saveGames  = persist;
 
 /* ===== 유틸 ===== */
 const $ = s => document.querySelector(s);
@@ -436,15 +553,22 @@ function renderDayList(){
   const list = events.filter(e=>e.date===dayKey).sort((a,b)=>timeKey(a).localeCompare(timeKey(b)));
   if(!list.length){ box.append(el('p',{class:'day-none',text:'이 날은 아직 일정이 없어요.'})); return; }
   const ul = el('ul',{class:'day-list'});
-  list.forEach(e => ul.append(el('li',{class:TYPE_CLASS[e.type]},
-    el('button',{type:'button', onclick:()=>editEvent(e.id)},
-      el('b',{text:e.title}), el('small',{text:`${TYPE_LABEL[e.type]}${timeLabel(e)?' · '+timeLabel(e):''}`})))));
-  box.append(el('p',{class:'f-title',text:'등록된 일정 (눌러서 수정·삭제)'}), ul);
+  const ed = canEdit();
+  list.forEach(e => {
+    const inner = [el('b',{text:e.title}), el('small',{text:`${TYPE_LABEL[e.type]}${timeLabel(e)?' · '+timeLabel(e):''}`})];
+    if(e.memo) inner.push(el('span',{class:'memo',text:e.memo}));
+    ul.append(el('li',{class:TYPE_CLASS[e.type]},
+      ed ? el('button',{type:'button', onclick:()=>editEvent(e.id)}, ...inner) : el('div',{class:'ro'}, ...inner)));
+  });
+  if(ed) box.append(el('p',{class:'f-title',text:'등록된 일정 (눌러서 수정·삭제)'}));
+  box.append(ul);
 }
 function openDay(k){
   dayKey = k;
   $('#dayTitle').textContent = fmtLong(k);
   renderDayList(); resetEvForm(k);
+  const ed = canEdit();
+  $('#evForm').hidden = !ed; $('#evFormTitle').hidden = !ed; dayDlg.querySelector('.sep').hidden = !ed;
   dayDlg.showModal();
 }
 function editEvent(id){
@@ -496,7 +620,7 @@ const PLAY_SVG = '<svg viewBox="0 0 64 64" aria-hidden="true"><circle cx="32" cy
 function renderGames(){
   const wrap = $('#games'); wrap.replaceChildren();
   if(!games.length){
-    wrap.append(el('div',{class:'empty'}, el('b',{text:'아직 등록된 연습경기가 없어요'}), '오른쪽 위의 “연습경기 등록”으로 유튜브 링크를 추가해 보세요.'));
+    wrap.append(el('div',{class:'empty'}, el('b',{text:'아직 등록된 연습경기가 없어요'}), (canEdit() ? '오른쪽 위의 “연습경기 등록”으로 유튜브 링크를 추가해 보세요.' : '관리자가 등록하면 이곳에 표시돼요.')));
     return;
   }
   [...games].sort((a,b)=>b.date.localeCompare(a.date) || b.id.localeCompare(a.id)).forEach(g=>{
@@ -513,7 +637,7 @@ function renderGames(){
         el('span',{class:'g-date',text:fmtLong(g.date)}),
         el('h3',{class:'g-title',text:g.title}),
         g.memo ? el('p',{class:'g-memo',text:g.memo}) : null,
-        el('div',{class:'g-actions'}, el('button',{class:'link-btn',type:'button',onclick:()=>openGameForm(g.id),text:'수정 · 삭제'})))));
+        canEdit() ? el('div',{class:'g-actions'}, el('button',{class:'link-btn',type:'button',onclick:()=>openGameForm(g.id),text:'수정 · 삭제'})) : null)));
   });
 }
 function playGame(id){
@@ -554,6 +678,38 @@ $('#gDel').addEventListener('click', ()=>{
   games = games.filter(g=>g.id!==id); saveGames(); gameDlg.close(); renderGames();
 });
 
+/* ===== 관리자 로그인 ===== */
+const authDlg = $('#authDlg');
+$('#authBtn').addEventListener('click', ()=>{
+  if(token){
+    if(!confirm('이 컴퓨터에서 관리자 로그아웃할까요?')) return;
+    token = ''; try{ localStorage.removeItem('bb_token'); }catch(e){}
+    applyMode(); renderGames(); return;
+  }
+  $('#authForm').reset(); $('#authErr').textContent = ''; authDlg.showModal();
+});
+$('#authForm').addEventListener('submit', async ev=>{
+  ev.preventDefault();
+  const t = $('#tokenIn').value.trim();
+  $('#authErr').textContent = '확인 중…';
+  try{
+    const r = await fetch(`https://api.github.com/repos/${GH.owner}/${GH.repo}`, {headers:{Accept:'application/vnd.github+json', Authorization:'Bearer '+t}});
+    if(!r.ok) throw 0;
+  }catch(_){ $('#authErr').textContent = '토큰이 올바르지 않거나 이 저장소에 접근할 수 없어요.'; return; }
+  token = t; try{ localStorage.setItem('bb_token', t); }catch(e){}
+  authDlg.close(); applyMode(); renderGames(); migrateLocal();
+});
+function migrateLocal(){   // 예전에 이 컴퓨터 브라우저에 저장했던 내용을 저장소로 옮겨요
+  let done = false; try{ done = !!localStorage.getItem('bb_migrated'); }catch(e){}
+  if(done || events.length || games.length) return;
+  const le = store.get('bb_events'), lg = store.get('bb_games');
+  if(!le.length && !lg.length) return;
+  try{ localStorage.setItem('bb_migrated','1'); }catch(e){}
+  if(confirm(`이 컴퓨터에 저장돼 있던 일정 ${le.length}개, 연습경기 ${lg.length}개를 GitHub 저장소로 옮길까요?`)){
+    events = le; games = lg; persist(); renderAll();
+  }
+}
+
 /* ===== 공통: 닫기 ===== */
 document.querySelectorAll('dialog').forEach(d=>{
   d.querySelectorAll('[data-close]').forEach(b=>b.addEventListener('click',()=>d.close()));
@@ -583,7 +739,11 @@ $('#importFile').addEventListener('change', e=>{
 });
 
 /* ===== 시작 ===== */
-renderCal(); renderNext(); renderGames();
+applyMode();
+if(MODE==='github') loadRemote(); else renderAll();
+document.addEventListener('visibilitychange', ()=>{
+  if(MODE==='github' && !document.hidden && !flushing && !document.querySelector('dialog[open]')) loadRemote();
+});
 })();
 </script>
 </body>
