@@ -293,6 +293,15 @@
       "time": "",
       "type": "off",
       "memo": ""
+    },
+    {
+      "id": "mx1sx57dkjjz9",
+      "title": "야구부 휴무",
+      "date": "2027-01-02",
+      "allDay": true,
+      "time": "",
+      "type": "off",
+      "memo": ""
     }
   ],
   "games": [
