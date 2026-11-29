@@ -509,6 +509,15 @@
       "time": "",
       "type": "off",
       "memo": ""
+    },
+    {
+      "id": "mx1t6orsaj9mz",
+      "title": "설연휴 휴무",
+      "date": "2027-02-09",
+      "allDay": true,
+      "time": "",
+      "type": "off",
+      "memo": ""
     }
   ],
   "games": [
